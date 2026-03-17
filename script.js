@@ -2,26 +2,29 @@
 const CONFIG = {
     API: 'https://api.uspeoplesearch.site/tcpa/v1?x=',
     PROXIES: [
-        'https://api.codetabs.com/v1/proxy?quest=',
-        'https://corsproxy.io/?',
-        'https://thingproxy.freeboard.io/fetch/',
-        'https://cors-anywhere.herokuapp.com/'
+        { url: 'https://api.codetabs.com/v1/proxy?quest=', weight: 0 },
+        { url: 'https://corsproxy.io/?', weight: 0 },
+        { url: 'https://thingproxy.freeboard.io/fetch/', weight: 0 },
+        { url: 'https://cors-anywhere.herokuapp.com/', weight: 0 },
+        { url: 'https://proxy.cors.sh/', weight: 0 }
     ],
-    BATCH_SIZE: 50, // 50 parallel requests!
-    TIMEOUT: 3000,
-    MAX_RETRIES: 2
+    BATCH_SIZE: 30, // Kam parallel kiya rate limit ke liye
+    TIMEOUT: 4000,
+    MAX_RETRIES: 3,
+    RATE_LIMIT_DELAY: 500
 };
 
-// ===== APP STATE =====
+// ===== STATE =====
 const state = {
     dnc: [],
     clean: [],
     processing: false,
     abortController: null,
-    proxy: CONFIG.PROXIES[0],
     total: 0,
     processed: 0,
-    startTime: 0
+    startTime: 0,
+    proxyIndex: 0,
+    proxyFailures: new Array(CONFIG.PROXIES.length).fill(0)
 };
 
 // ===== DOM ELEMENTS =====
@@ -32,13 +35,13 @@ const el = {
     fileInfo: document.getElementById('fileInfo'),
     startBtn: document.getElementById('startBtn'),
     stopBtn: document.getElementById('stopBtn'),
-    proxyBar: document.getElementById('proxyBar'),
     proxyStatus: document.getElementById('proxyStatus'),
-    progressWrap: document.getElementById('progressWrap'),
+    proxyPool: document.getElementById('proxyPool'),
+    progressContainer: document.getElementById('progressContainer'),
     progressFill: document.getElementById('progressFill'),
     progressText: document.getElementById('progressText'),
     progressSpeed: document.getElementById('progressSpeed'),
-    progressTime: document.getElementById('progressTime'),
+    progressRemaining: document.getElementById('progressRemaining'),
     statTotal: document.getElementById('statTotal'),
     statDnc: document.getElementById('statDnc'),
     statClean: document.getElementById('statClean'),
@@ -47,13 +50,14 @@ const el = {
     resultsGrid: document.getElementById('resultsGrid'),
     downloadAllBtn: document.getElementById('downloadAllBtn'),
     inputCounter: document.getElementById('inputCounter'),
-    speedMeter: document.getElementById('speedMeter')
+    speedDisplay: document.getElementById('speedDisplay'),
+    proxyCount: document.getElementById('proxyCount')
 };
 
 // ===== INIT =====
 document.addEventListener('DOMContentLoaded', () => {
     setupEventListeners();
-    findFastestProxy();
+    updateProxyDisplay();
     updateCount();
 });
 
@@ -84,33 +88,45 @@ function setupEventListeners() {
     el.phoneInput.addEventListener('input', updateCount);
 }
 
-// ===== PROXY FINDER =====
-async function findFastestProxy() {
-    const testNum = '3034708896';
-    let fastestProxy = CONFIG.PROXIES[0];
-    let fastestTime = Infinity;
+// ===== PROXY MANAGEMENT =====
+function updateProxyDisplay() {
+    const activeProxies = CONFIG.PROXIES.filter((_, i) => state.proxyFailures[i] < 3).length;
+    el.proxyCount.textContent = `${activeProxies} Proxies`;
+    
+    el.proxyPool.innerHTML = CONFIG.PROXIES.map((proxy, i) => {
+        const failures = state.proxyFailures[i];
+        const status = failures === 0 ? '🟢' : failures === 1 ? '🟡' : failures === 2 ? '🟠' : '🔴';
+        return `<span class="proxy-tag ${i === state.proxyIndex ? 'active' : ''}">
+            ${status} Proxy ${i+1} ${failures > 0 ? `(${failures})` : ''}
+        </span>`;
+    }).join('');
+}
 
-    for (const proxy of CONFIG.PROXIES) {
-        const start = Date.now();
-        try {
-            await fetch(proxy + encodeURIComponent(CONFIG.API + testNum), {
-                signal: AbortSignal.timeout(2000)
-            });
-            const time = Date.now() - start;
-            if (time < fastestTime) {
-                fastestTime = time;
-                fastestProxy = proxy;
-            }
-        } catch (e) {
-            continue;
+function getNextProxy() {
+    // Find proxy with least failures
+    let bestProxy = 0;
+    let minFailures = Infinity;
+    
+    for (let i = 0; i < CONFIG.PROXIES.length; i++) {
+        if (state.proxyFailures[i] < minFailures) {
+            minFailures = state.proxyFailures[i];
+            bestProxy = i;
         }
     }
+    
+    state.proxyIndex = bestProxy;
+    return CONFIG.PROXIES[bestProxy].url;
+}
 
-    state.proxy = fastestProxy;
-    el.proxyBar.innerHTML = `
-        <i class="fas fa-check-circle" style="color:#22c55e"></i>
-        <span>Connected to fastest proxy (${Math.round(fastestTime)}ms)</span>
-    `;
+function markProxyFailure() {
+    state.proxyFailures[state.proxyIndex]++;
+    updateProxyDisplay();
+    
+    // Agar teen baar fail ho to rotate
+    if (state.proxyFailures[state.proxyIndex] >= 3) {
+        el.proxyStatus.innerHTML = `<i class="fas fa-exclamation-triangle" style="color:#f59e0b"></i> Proxy ${state.proxyIndex + 1} rate limited, rotating...`;
+        getNextProxy();
+    }
 }
 
 // ===== FILE HANDLER =====
@@ -162,31 +178,33 @@ window.app = {
         state.processing = true;
         state.abortController = new AbortController();
         state.startTime = Date.now();
+        state.proxyFailures.fill(0);
 
         // UI updates
         el.startBtn.disabled = true;
         el.stopBtn.style.display = 'flex';
-        el.progressWrap.style.display = 'block';
+        el.progressContainer.style.display = 'block';
         el.resultsGrid.style.display = 'none';
         el.downloadAllBtn.style.display = 'none';
         
-        // Clear lists
         el.dncList.innerHTML = '<div class="empty-state">Checking...</div>';
         el.cleanList.innerHTML = '<div class="empty-state">Checking...</div>';
+        
+        el.proxyStatus.innerHTML = '<i class="fas fa-sync-alt fa-spin"></i> Processing with smart rotation...';
+        updateProxyDisplay();
 
-        // Process 50 at a time!
+        // Process batches
         for (let i = 0; i < numbers.length; i += CONFIG.BATCH_SIZE) {
             if (!state.processing) break;
             
             const batch = numbers.slice(i, i + CONFIG.BATCH_SIZE);
-            const promises = batch.map(num => this.checkNumber(num));
+            const promises = batch.map(num => this.checkWithRetry(num));
             
             const results = await Promise.allSettled(promises);
             
             results.forEach((result, idx) => {
                 if (result.status === 'fulfilled' && result.value) {
-                    const { isDnc } = result.value;
-                    if (isDnc) {
+                    if (result.value.isDnc) {
                         state.dnc.push(batch[idx]);
                     } else {
                         state.clean.push(batch[idx]);
@@ -199,19 +217,31 @@ window.app = {
                 state.processed++;
                 this.updateProgress();
             });
+            
+            // Small delay between batches to avoid rate limiting
+            await new Promise(r => setTimeout(r, CONFIG.RATE_LIMIT_DELAY));
         }
 
         this.finish();
     },
 
-    checkNumber: async function(phone) {
+    checkWithRetry: async function(phone) {
         for (let attempt = 0; attempt < CONFIG.MAX_RETRIES; attempt++) {
             try {
-                const url = state.proxy + encodeURIComponent(CONFIG.API + phone);
+                const proxy = getNextProxy();
+                const url = proxy + encodeURIComponent(CONFIG.API + phone);
+                
                 const res = await fetch(url, {
                     signal: state.abortController.signal,
                     timeout: CONFIG.TIMEOUT
                 });
+                
+                if (res.status === 429) {
+                    // Rate limit hit
+                    markProxyFailure();
+                    await new Promise(r => setTimeout(r, 1000 * (attempt + 1)));
+                    continue;
+                }
                 
                 if (res.ok) {
                     const text = await res.text();
@@ -229,7 +259,7 @@ window.app = {
                 if (attempt === CONFIG.MAX_RETRIES - 1) {
                     return { isDnc: false };
                 }
-                await new Promise(r => setTimeout(r, 100));
+                await new Promise(r => setTimeout(r, 500));
             }
         }
         return { isDnc: false };
@@ -245,10 +275,9 @@ window.app = {
         
         el.progressText.textContent = `${state.processed}/${state.total}`;
         el.progressSpeed.textContent = `${speed}/sec`;
-        el.progressTime.textContent = `${remaining}s`;
-        el.speedMeter.textContent = `${speed}/sec`;
+        el.progressRemaining.textContent = `${remaining}s left`;
+        el.speedDisplay.textContent = `${speed}/sec`;
         
-        // Update stats
         el.statDnc.textContent = state.dnc.length;
         el.statClean.textContent = state.clean.length;
     },
@@ -257,6 +286,7 @@ window.app = {
         state.processing = false;
         el.startBtn.disabled = false;
         el.stopBtn.style.display = 'none';
+        el.proxyStatus.innerHTML = '<i class="fas fa-check-circle" style="color:#22c55e"></i> Completed!';
 
         // Show DNC numbers
         if (state.dnc.length > 0) {
@@ -298,12 +328,12 @@ window.app = {
         el.statDnc.textContent = '0';
         el.statClean.textContent = '0';
         el.resultsGrid.style.display = 'none';
-        el.progressWrap.style.display = 'none';
+        el.progressContainer.style.display = 'none';
         el.downloadAllBtn.style.display = 'none';
-        el.speedMeter.textContent = '0/sec';
+        el.speedDisplay.textContent = '0/sec';
     },
 
-    clearAll: function() {
+    clearInput: function() {
         el.phoneInput.value = '';
         el.fileInfo.innerHTML = '<i class="fas fa-file"></i> No file selected';
         updateCount();
