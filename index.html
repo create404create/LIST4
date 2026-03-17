@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>⚡ ULTRA DNC CHECKER - 100x FASTER</title>
+    <title>🔄 SMART DNC CHECKER - AUTO PROXY ROTATION</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="style.css">
 </head>
@@ -13,31 +13,28 @@
         <header>
             <div class="header-content">
                 <div class="logo">
-                    <i class="fas fa-bolt"></i>
-                    <h1>ULTRA DNC</h1>
+                    <i class="fas fa-shield-halved"></i>
+                    <h1>SMART DNC</h1>
                 </div>
                 <div class="stats-badge">
                     <span class="badge-item">
-                        <i class="fas fa-tachometer-alt"></i>
-                        <span id="speedMeter">0/sec</span>
+                        <i class="fas fa-random"></i>
+                        <span id="proxyCount">5 Proxies</span>
                     </span>
                     <span class="badge-item">
-                        <i class="fas fa-layer-group"></i>
-                        <span>50x PARALLEL</span>
+                        <i class="fas fa-gauge-high"></i>
+                        <span id="speedDisplay">0/sec</span>
                     </span>
                 </div>
             </div>
-            <div class="proxy-bar" id="proxyBar">
-                <i class="fas fa-sync-alt fa-spin"></i>
-                <span id="proxyStatus">Initializing fastest proxy...</span>
+            <div class="proxy-status" id="proxyStatus">
+                <i class="fas fa-sync-alt fa-spin"></i> Initializing proxy pool...
             </div>
         </header>
 
-        <!-- MAIN -->
         <main>
-            <!-- INPUT ROW -->
-            <div class="input-row">
-                <!-- PASTE AREA -->
+            <!-- INPUT SECTION -->
+            <div class="input-grid">
                 <div class="input-card">
                     <div class="card-header">
                         <i class="fas fa-paste"></i>
@@ -45,11 +42,15 @@
                         <span class="counter" id="inputCounter">0</span>
                     </div>
                     <textarea id="phoneInput" 
-                        placeholder="Enter numbers (one per line)&#10;3034708896&#10;9706527042&#10;2125550199"
+                        placeholder="Enter numbers (one per line)&#10;3034708896&#10;9706527042" 
                         spellcheck="false"></textarea>
+                    <div class="input-footer">
+                        <button class="btn-small" onclick="app.clearInput()">
+                            <i class="fas fa-eraser"></i> Clear
+                        </button>
+                    </div>
                 </div>
 
-                <!-- FILE UPLOAD -->
                 <div class="input-card">
                     <div class="card-header">
                         <i class="fas fa-file-upload"></i>
@@ -57,74 +58,74 @@
                     </div>
                     <div class="upload-zone" id="uploadZone">
                         <i class="fas fa-cloud-upload-alt"></i>
-                        <p>Drop or <strong>browse</strong></p>
+                        <p>Drop or <b>browse</b></p>
                         <input type="file" id="fileInput" accept=".txt,.csv" hidden>
                     </div>
                     <div class="file-info" id="fileInfo">
-                        <i class="fas fa-file"></i>
-                        <span>No file selected</span>
+                        <i class="fas fa-file"></i> No file selected
                     </div>
                 </div>
             </div>
 
-            <!-- ACTION BUTTONS -->
-            <div class="action-row">
-                <button class="btn btn-primary" id="startBtn" onclick="app.start()">
-                    <i class="fas fa-play"></i>
-                    <span>START 50x CHECK</span>
-                </button>
-                <button class="btn btn-danger" id="stopBtn" onclick="app.stop()">
-                    <i class="fas fa-stop"></i>
-                    <span>STOP</span>
-                </button>
-                <button class="btn btn-secondary" onclick="app.reset()">
-                    <i class="fas fa-redo-alt"></i>
-                    <span>RESET</span>
-                </button>
-                <button class="btn btn-secondary" onclick="app.clearAll()">
-                    <i class="fas fa-eraser"></i>
-                    <span>CLEAR</span>
-                </button>
+            <!-- CONTROL PANEL -->
+            <div class="control-panel">
+                <div class="control-row">
+                    <button class="btn btn-primary" id="startBtn" onclick="app.start()">
+                        <i class="fas fa-play"></i>
+                        <span>START CHECKING</span>
+                    </button>
+                    <button class="btn btn-danger" id="stopBtn" onclick="app.stop()">
+                        <i class="fas fa-stop"></i>
+                        <span>STOP</span>
+                    </button>
+                    <button class="btn btn-secondary" onclick="app.reset()">
+                        <i class="fas fa-redo-alt"></i>
+                        <span>RESET</span>
+                    </button>
+                </div>
+                
+                <!-- PROXY STATUS -->
+                <div class="proxy-pool" id="proxyPool"></div>
             </div>
 
-            <!-- LIVE STATS -->
-            <div class="stats-panel">
-                <div class="stat-block total">
-                    <div class="stat-icon"><i class="fas fa-phone"></i></div>
-                    <div class="stat-info">
+            <!-- STATS CARDS -->
+            <div class="stats-row">
+                <div class="stat-card total">
+                    <div class="stat-icon"><i class="fas fa-list"></i></div>
+                    <div class="stat-content">
                         <div class="stat-label">TOTAL</div>
                         <div class="stat-number" id="statTotal">0</div>
                     </div>
                 </div>
-                <div class="stat-block dnc">
+                <div class="stat-card dnc">
                     <div class="stat-icon"><i class="fas fa-ban"></i></div>
-                    <div class="stat-info">
+                    <div class="stat-content">
                         <div class="stat-label">DNC</div>
                         <div class="stat-number" id="statDnc">0</div>
                     </div>
                 </div>
-                <div class="stat-block clean">
+                <div class="stat-card clean">
                     <div class="stat-icon"><i class="fas fa-check-circle"></i></div>
-                    <div class="stat-info">
+                    <div class="stat-content">
                         <div class="stat-label">CLEAN</div>
                         <div class="stat-number" id="statClean">0</div>
                     </div>
                 </div>
             </div>
 
-            <!-- PROGRESS BAR -->
-            <div class="progress-wrap" id="progressWrap">
+            <!-- PROGRESS -->
+            <div class="progress-container" id="progressContainer">
                 <div class="progress-bar">
                     <div class="progress-fill" id="progressFill"></div>
                 </div>
-                <div class="progress-info">
-                    <span id="progressText">0/0 processed</span>
+                <div class="progress-stats">
+                    <span id="progressText">0/0</span>
                     <span id="progressSpeed">0/sec</span>
-                    <span id="progressTime">0s</span>
+                    <span id="progressRemaining">0s left</span>
                 </div>
             </div>
 
-            <!-- RESULTS GRID -->
+            <!-- RESULTS -->
             <div class="results-grid" id="resultsGrid">
                 <!-- DNC CARD -->
                 <div class="result-card">
@@ -134,16 +135,16 @@
                             <h3>DNC NUMBERS</h3>
                         </div>
                         <div class="result-actions">
-                            <button class="icon-btn" onclick="app.copy('dnc')" title="Copy">
+                            <button class="icon-btn" onclick="app.copy('dnc')">
                                 <i class="fas fa-copy"></i>
                             </button>
-                            <button class="icon-btn" onclick="app.download('dnc')" title="Download">
+                            <button class="icon-btn" onclick="app.download('dnc')">
                                 <i class="fas fa-download"></i>
                             </button>
                         </div>
                     </div>
                     <div class="number-list" id="dncList">
-                        <div class="empty-state">No DNC numbers found</div>
+                        <div class="empty-state">No DNC numbers</div>
                     </div>
                 </div>
 
@@ -155,34 +156,33 @@
                             <h3>CLEAN NUMBERS</h3>
                         </div>
                         <div class="result-actions">
-                            <button class="icon-btn" onclick="app.copy('clean')" title="Copy">
+                            <button class="icon-btn" onclick="app.copy('clean')">
                                 <i class="fas fa-copy"></i>
                             </button>
-                            <button class="icon-btn" onclick="app.download('clean')" title="Download">
+                            <button class="icon-btn" onclick="app.download('clean')">
                                 <i class="fas fa-download"></i>
                             </button>
                         </div>
                     </div>
                     <div class="number-list" id="cleanList">
-                        <div class="empty-state">No clean numbers found</div>
+                        <div class="empty-state">No clean numbers</div>
                     </div>
                 </div>
             </div>
 
             <!-- DOWNLOAD ALL -->
             <div class="download-section">
-                <button class="btn btn-download-all" id="downloadAllBtn" onclick="app.downloadAll()">
+                <button class="btn-download-all" id="downloadAllBtn" onclick="app.downloadAll()">
                     <i class="fas fa-download"></i>
                     <span>DOWNLOAD ALL RESULTS</span>
                 </button>
             </div>
         </main>
 
-        <!-- FOOTER -->
         <footer>
             <div class="footer-content">
-                <span><i class="fas fa-bolt"></i> 50x Parallel • Zero Errors • Auto CORS</span>
-                <span><i class="fas fa-shield"></i> Always Clean on Fail</span>
+                <span><i class="fas fa-random"></i> Smart Proxy Rotation • 5 Proxies</span>
+                <span><i class="fas fa-shield"></i> Auto Retry • Rate Limit Protection</span>
             </div>
         </footer>
     </div>
